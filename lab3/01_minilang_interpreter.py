@@ -347,32 +347,43 @@ def evaluate(e: Expr, env: VEnv) -> Value:
     match e:
         case Int(value):  # E-Int: a literal evaluates to itself
             return value
-        case Str():  # E-Str
-            todo("Step 1: E-Str")
+        case Str(value):  # E-Str
+            return value
         case Var(name):  # E-Var: look the name up in E
             v = env.get(name)
             if v is None:
                 raise Stuck(f"unbound variable '{name}'")
             return v
-        case Add():  # E-Add: int + int, or string + string. Anything else: raise Stuck(...). Use type(x) is int, not isinstance
-            todo("Step 1: E-Add")
-        case Sub():  # E-Sub: as_int(...) - as_int(...)
-            todo("Step 1: E-Sub")
-        case Mul():  # E-Mul
-            todo("Step 1: E-Mul")
-        case Gt():  # E-Gt: the result is a bool
-            todo("Step 1: E-Gt")
-        case If():  # E-IfTrue / E-IfFalse: evaluate the condition, then exactly one branch
-            todo("Step 2: E-IfTrue / E-IfFalse")
-        case Let():  # E-Let: initializer in env, body in a fresh copy of env
-            todo("Step 3: E-Let")
+        case Add(left, right):  # E-Add: int + int, or string + string. Anything else: raise Stuck(...). Use type(x) is int, not isinstance
+            l = evaluate(left, env)
+            r = evaluate(right, env)
+            if type(l) is int and type(r) is int:
+                return l + r
+            if type(l) is str and type(r) is str:
+                return l + r
+            raise Stuck(f"'+' needs int + int or string + string, got {tag(l)} + {tag(r)}")
+        case Sub(left, right):  # E-Sub: as_int(...) - as_int(...)
+            return as_int(evaluate(left, env)) - as_int(evaluate(right, env))
+        case Mul(left, right):  # E-Mul
+            return as_int(evaluate(left, env)) * as_int(evaluate(right, env))
+        case Gt(left, right):  # E-Gt: the result is a bool
+            return as_int(evaluate(left, env)) > as_int(evaluate(right, env))
+        case If(cond, then, else_):  # E-IfTrue / E-IfFalse: evaluate the condition, then exactly one branch
+            if as_bool(evaluate(cond, env)):
+                return evaluate(then, env)
+            return evaluate(else_, env)
+        case Let(name, value, body):  # E-Let: initializer in env, body in a fresh copy of env
+            v = evaluate(value, env)
+            return evaluate(body, {**env, name: v})
         case _:
             assert_never(e)
 
 
 # Step 4. The three stages, each with its own empty environment: {} for Γ, {} for E.
 def run(src: str) -> Value:
-    todo("Step 4: run = parse, check, evaluate")
+    e = parse(src)
+    check(e, {})
+    return evaluate(e, {})
 
 
 # =====================================================================================
